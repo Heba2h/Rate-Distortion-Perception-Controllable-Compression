@@ -1,0 +1,19 @@
+# environment
+.venv/
+__pycache__/
+*.pyc
+
+# datasets are not redistributed (see README); keep only the manifests
+data/*
+!data/manifest_*.json
+
+# generated / large outputs
+outputs/cache/
+outputs/recons/
+outputs/demo/
+outputs/checkpoints/baseline_*.pth
+
+# local notes / course material not part of the repo
+Milestone2_Progress_Report.md
+project-catalog.md
+project-instructions-reduced.md
