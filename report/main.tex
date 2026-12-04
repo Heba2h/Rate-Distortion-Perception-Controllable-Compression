@@ -20,8 +20,10 @@
 
 \title{\LARGE Progress Report \\[4pt]
 \large Rate--Distortion--Perception Controllable Image Compression}
-\author{Hebatullah Ayman Mohamed Mokhtar Abdulaziz --- 2501915}
-\date{Milestone 2 --- December 4, 2026 \\{} CSE 681 --- Digital Image and Video Processing}
+\author{Hebatullah Ayman Mohamed Mokhtar Abdulaziz --- 2501915 \\
+Youssef Salah Hamed Aly --- 2501916}
+\date{Milestone 2 --- December 4, 2026 \\{} CSE 681 --- Digital Image and Video Processing \\
+\href{https://github.com/Heba2h/Rate-Distortion-Perception-Controllable-Compression/tree/feature/controllable-refiner-improvements}{GitHub Repo Link} }
 
 \begin{document}
 \maketitle
@@ -278,11 +280,10 @@ the M2 refiner the visual change is barely perceptible (mean change about 1/255 
 \section{Challenges \& Deviations from the M1 Plan}
 \label{sec:challenges}
 \begin{itemize}[leftmargin=*, itemsep=2pt]
-  \item \textbf{Team.} The two other members left the course. All Milestone~2 work (data, baseline,
-    model, evaluation, report) was done by one person, and the Milestone~3 scope is reduced accordingly
+  \item \textbf{Team.} The one of team members left the course. All Milestone~2 work (data, baseline,
+    model, evaluation, report) was done by two person, and the Milestone~3 scope is reduced accordingly
     (Section~\ref{sec:workbreakdown}).
-  \item \textbf{Hardware.} All runs used a laptop CPU instead of the planned Apple M5 (MPS). Caching the
-    frozen reconstructions kept training short: 50--80~s per epoch for the M2 refiner and 4--5~minutes for v2.
+
   \item \textbf{Data access.} The full DIV2K archive downloaded too slowly, so only the 220 required files
     were fetched with HTTP range requests; the hashes are recorded. The CLIC~2025 download link no longer
     works. The archived CLIC~2025 page states that its validation set equals the CLIC~2024 image test set,
@@ -313,7 +314,7 @@ All roles are now held by one student.
 
 \begin{table}[h]
 \centering
-\caption{Updated milestone task allocation (single team member).}
+\caption{Updated milestone task allocation (two teams member).}
 \label{tab:tasks}
 \small
 \begin{tabular}{@{}p{0.13\linewidth}p{0.26\linewidth}p{0.26\linewidth}p{0.26\linewidth}@{}}
@@ -343,11 +344,6 @@ M3 (Wk 9) -- planned & Second rate point; data and hash audit & Fix knob saturat
   \item Final report, presentation and live demo (the slider demo already exists).
 \end{enumerate}
 
-\paragraph{Reproducibility and AI-use disclosure.}
-The project files include the environment, manifests, selection logs and per-image results.
-The README lists the run order. AI assistance was used for code scaffolding, debugging, experimental
-analysis and drafting technical report text. The reported measurements come from locally generated logs,
-with the file-rate correction described above.
 
 \bibliographystyle{unsrtnat}
 \bibliography{references}
