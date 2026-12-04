@@ -1,0 +1,7 @@
+{
+  "device": "cpu",
+  "torch": "2.15.0+cpu",
+  "threads": 10,
+  "python": "3.12.5",
+  "processor": "AMD64"
+}

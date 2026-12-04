@@ -8,14 +8,11 @@ from pathlib import Path
 
 import torch
 
-from common import OUT, Refiner, decode, encode, load_codec, load_rgb, lpips_fn, ms_ssim, psnr, to_pil, to_tensor
+from common import OUT, decode, encode, load_codec, load_refiner, load_rgb, lpips_fn, ms_ssim, psnr, to_pil, to_tensor
 
 
-def load_models():
-    net = load_codec(OUT / "checkpoints" / "baseline_frozen.pth")
-    ref = Refiner()
-    ref.load_state_dict(torch.load(OUT / "checkpoints" / "refiner_selected.pth"))
-    return net, ref.eval()
+def load_models(name="", noknob=False):
+    return load_codec(OUT / "checkpoints" / "baseline_frozen.pth"), load_refiner(name, noknob)
 
 
 @torch.no_grad()
@@ -29,9 +26,11 @@ def main():
     ap.add_argument("--full", action="store_true", help="show the whole image instead of a zoomed crop")
     ap.add_argument("--gain", type=float, default=10, help="amplification of the difference map")
     ap.add_argument("--out", default=str(OUT / "demo"))
+    ap.add_argument("--model", default="", choices=["", "v2", "v2u"], help="refiner: '' = Milestone 2, 'v2' = larger refiner (best), 'v2u' = v2 trained with continuous alpha")
+    ap.add_argument("--noknob", action="store_true", help="use the no-knob ablation of the chosen model ('' or 'v2')")
     args = ap.parse_args()
 
-    net, ref = load_models()
+    net, ref = load_models(args.model, args.noknob)
     x = to_tensor(load_rgb(args.image))
     H, W = x.shape[-2:]
 

@@ -1,9 +1,15 @@
 import hashlib
 import json
+import os
 import random
 import struct
 import time
 from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+# Keep pretrained weights and tool caches inside the project folder, not the user profile.
+os.environ.setdefault("TORCH_HOME", str(ROOT / ".cache" / "torch"))
+os.environ.setdefault("MPLCONFIGDIR", str(ROOT / ".cache" / "matplotlib"))
 
 import numpy as np
 import torch
@@ -11,7 +17,6 @@ import torch.nn as nn
 import torch.nn.functional as F
 from PIL import Image
 
-ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 OUT = ROOT / "outputs"
 SEED = 0
@@ -122,12 +127,14 @@ def decode(net, blob):
 class Refiner(nn.Module):
     """x_alpha = clip(x0 + s*alpha*tanh(F([x0, alpha*1]))). use_knob=False is the no-conditioning ablation."""
 
-    def __init__(self, hidden=32, s=0.10, use_knob=True):
+    def __init__(self, hidden=32, s=0.10, use_knob=True, depth=3):
         super().__init__()
         self.s = s
         self.use_knob = use_knob
         self.c1 = nn.Conv2d(4 if use_knob else 3, hidden, 3, padding=1)
         self.c2 = nn.Conv2d(hidden, hidden, 3, padding=1)
+        # extra hidden layers for depth > 3 (empty by default, so 3-layer checkpoints load unchanged)
+        self.extra = nn.ModuleList(nn.Conv2d(hidden, hidden, 3, padding=1) for _ in range(depth - 3))
         self.c3 = nn.Conv2d(hidden, 3, 3, padding=1)
         nn.init.zeros_(self.c3.weight)
         nn.init.zeros_(self.c3.bias)
@@ -139,7 +146,19 @@ class Refiner(nn.Module):
         inp = torch.cat([x0, a.expand(-1, 1, *x0.shape[-2:])], 1) if self.use_knob else x0
         h = F.relu(self.c1(inp))
         h = F.relu(self.c2(h))
+        for conv in self.extra:
+            h = h + F.relu(conv(h))
         return (x0 + self.s * a * torch.tanh(self.c3(h))).clamp(0, 1)
+
+
+def load_refiner(name="", noknob=False):
+    """Load refiner_<name>_[noknob_]selected.pth with its saved config ('' = Milestone 2 model)."""
+    stem = f"refiner_{name + '_' if name else ''}{'noknob_' if noknob else ''}selected"
+    cfg_path = OUT / "checkpoints" / f"{stem}.json"
+    cfg = load_json(cfg_path) if cfg_path.exists() else {}
+    model = Refiner(hidden=cfg.get("hidden", 32), s=cfg.get("s", 0.10), depth=cfg.get("depth", 3), use_knob=not noknob)
+    model.load_state_dict(torch.load(OUT / "checkpoints" / f"{stem}.pth"))
+    return model.eval()
 
 
 # ---------- Metrics ----------

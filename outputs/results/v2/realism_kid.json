@@ -1,0 +1,57 @@
+{
+  "dataset": "kodak",
+  "images": [
+    "kodim02",
+    "kodim03",
+    "kodim04",
+    "kodim05",
+    "kodim06",
+    "kodim07",
+    "kodim08",
+    "kodim09",
+    "kodim10",
+    "kodim11",
+    "kodim12",
+    "kodim13",
+    "kodim14",
+    "kodim15",
+    "kodim16",
+    "kodim17",
+    "kodim18",
+    "kodim19",
+    "kodim20",
+    "kodim21",
+    "kodim22",
+    "kodim23",
+    "kodim24"
+  ],
+  "patch": 128,
+  "n_patches": 552,
+  "results": [
+    {
+      "alpha": 0.0,
+      "kid_x1000": 25.111938598308463,
+      "kid_std_x1000": 1.7855860195400157
+    },
+    {
+      "alpha": 0.25,
+      "kid_x1000": 14.24864082644497,
+      "kid_std_x1000": 1.50592689105264
+    },
+    {
+      "alpha": 0.5,
+      "kid_x1000": 15.14425916959365,
+      "kid_std_x1000": 1.5858555982753415
+    },
+    {
+      "alpha": 0.75,
+      "kid_x1000": 13.598443168980255,
+      "kid_std_x1000": 1.508413212559735
+    },
+    {
+      "alpha": 1.0,
+      "kid_x1000": 14.008034046470659,
+      "kid_std_x1000": 1.5254244958686065
+    }
+  ]
+}
