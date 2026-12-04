@@ -10,10 +10,15 @@ data/*
 # generated / large outputs
 outputs/cache/
 outputs/recons/
+outputs/recons_v2/
+outputs/recons_v2u/
 outputs/demo/
 outputs/checkpoints/baseline_*.pth
 
 # local notes / course material not part of the repo
-Milestone2_Progress_Report.md
+report/archive/
 project-catalog.md
 project-instructions-reduced.md
+
+# local caches (pretrained weights, pip, matplotlib)
+.cache/

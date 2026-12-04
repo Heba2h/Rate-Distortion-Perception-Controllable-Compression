@@ -1,0 +1,7 @@
+{
+  "beta": 0.1,
+  "s": 0.25,
+  "hidden": 64,
+  "depth": 6,
+  "use_knob": false
+}

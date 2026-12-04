@@ -39,9 +39,24 @@ python train_refiner.py --epochs 5 --ablation   # β screen, Stage A, no-knob ab
 python evaluate.py --ablation      # Kodak (+CLIC if present), α ∈ {0, 0.5, 1}   (~3 min)
 ```
 
-Outputs: `outputs/baseline_selection.json`, `outputs/refiner_selection.json`, `outputs/checkpoints/`,
-`outputs/results/{per_image.csv, summary.csv, summary.md, tradeoff.png, qualitative_crops.png, environment.json}`,
-reconstructions in `outputs/recons/`.
+Outputs: `outputs/baseline_selection.json`, `outputs/refiner_selection.json`, selected models in
+`outputs/checkpoints/`, and intermediate epoch and screening checkpoints in `outputs/checkpoints/archive/`.
+Evaluation tables and figures are grouped by model in `outputs/results/m2/`, `outputs/results/v2/`, and
+`outputs/results/v2u/`; reconstructions remain in `outputs/recons/`, `outputs/recons_v2/`, and
+`outputs/recons_v2u/`.
+
+To repeat the improvement grid, or evaluate a named model:
+
+```bash
+python train_refiner.py --grid-screen
+python train_refiner.py --grid-screen --grid-betas 0.1 --grid-s 0.25 --grid-hidden 64 --grid-depth 3 6
+python evaluate.py --name v2 --ablation --alphas 0 0.25 0.5 0.75 1
+python realism.py --recons ../outputs/recons_v2 --alphas 0 0.25 0.5 0.75 1 --out ../outputs/results/v2/realism_kid.json
+python make_figures.py
+```
+
+The LaTeX report is in `report/`. The older Markdown draft and figures not used by that report are
+preserved locally in `report/archive/`.
 
 ## Implementation notes
 
@@ -63,6 +78,9 @@ cd src
 python demo.py --image ../data/kodak/kodim23.png --alpha 0 0.5 1   # saves outputs/demo/*_alphaX.png + .bin, prints metrics
 python demo.py --image ../data/kodak/kodim23.png --interactive      # window with an alpha slider (0 = baseline, 1 = most perceptual)
 python demo.py --image ../data/kodak/kodim23.png --interactive --full  # same, but whole image instead of a zoomed crop
+python demo.py --image ../data/kodak/kodim23.png --interactive --model v2
+python demo.py --image ../data/kodak/kodim23.png --interactive --model v2 --noknob
+python demo.py --image ../data/kodak/kodim23.png --interactive --model v2u
 ```
 
 The image is encoded once into `outputs/demo/<name>.bin`; alpha is applied only at decode time.

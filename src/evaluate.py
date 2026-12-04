@@ -2,6 +2,9 @@
 import argparse
 import platform
 
+from common import (DATA, OUT, Timer, load_refiner, decode, encode, load_codec, load_json, load_rgb, lpips_fn, ms_ssim,
+                    psnr, save_json, to_pil, to_tensor)  # first: sets cache dirs
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -9,9 +12,6 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import torch
 from PIL import Image, ImageDraw
-
-from common import (DATA, OUT, Refiner, Timer, decode, encode, load_codec, load_json, load_rgb, lpips_fn, ms_ssim,
-                    psnr, save_json, to_pil, to_tensor)
 
 KNOB_BYTES = 1  # stored alpha metadata
 
@@ -25,21 +25,16 @@ def datasets():
 
 
 @torch.no_grad()
-def run(alphas, with_ablation):
+def run(alphas, with_ablation, name, recon_dir):
     torch.set_num_threads(max(1, torch.get_num_threads()))
     net = load_codec(OUT / "checkpoints" / "baseline_frozen.pth")
-    ref = Refiner()
-    ref.load_state_dict(torch.load(OUT / "checkpoints" / "refiner_selected.pth"))
-    ref.eval()
+    ref = load_refiner(name)
     variants = [("refiner", ref, a) for a in alphas]
     if with_ablation:
-        ab = Refiner(use_knob=False)
-        ab.load_state_dict(torch.load(OUT / "checkpoints" / "refiner_noknob_selected.pth"))
-        ab.eval()
+        ab = load_refiner(name, noknob=True)
         variants += [("noknob", ab, a) for a in alphas if a > 0]
 
     rows = []
-    recon_dir = OUT / "recons"
     for ds, files in datasets().items():
         for f in files:
             x = to_tensor(load_rgb(f))
@@ -112,7 +107,7 @@ def plot(summary, path):
     fig.savefig(path, dpi=150)
 
 
-def crops_figure(alphas, path, items=(("kodim05.png", 300, 150), ("kodim15.png", 260, 120), ("kodim23.png", 200, 80)), size=160):
+def crops_figure(alphas, path, recon_dir, items=(("kodim05.png", 300, 150), ("kodim15.png", 260, 120), ("kodim23.png", 200, 80)), size=160):
     """Matched crops: original vs each alpha on the same bitstream."""
     cols = ["original"] + [f"a{a:.2f}" for a in alphas]
     scale = 2
@@ -122,7 +117,7 @@ def crops_figure(alphas, path, items=(("kodim05.png", 300, 150), ("kodim15.png",
     for r, (name, x, y) in enumerate(items):
         stem = name[:-4]
         for c, col in enumerate(cols):
-            p = DATA / "kodak" / name if col == "original" else OUT / "recons" / "kodak" / f"{stem}_{col}.png"
+            p = DATA / "kodak" / name if col == "original" else recon_dir / "kodak" / f"{stem}_{col}.png"
             im = Image.open(p).convert("RGB").crop((x, y, x + size, y + size)).resize((tile, tile), Image.NEAREST)
             canvas.paste(im, (c * tile, r * (tile + 20) + 20))
             label = col if col == "original" else f"alpha={float(col[1:]):g}"
@@ -134,11 +129,13 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--alphas", type=float, nargs="+", default=[0.0, 0.5, 1.0])
     ap.add_argument("--ablation", action="store_true")
+    ap.add_argument("--name", default="", help="refiner run name ('' = Milestone 2)")
     args = ap.parse_args()
 
-    res = OUT / "results"
+    sfx = f"_{args.name}" if args.name else ""
+    res, recon_dir = OUT / "results" / (args.name or "m2"), OUT / f"recons{sfx}"
     res.mkdir(parents=True, exist_ok=True)
-    df = run(args.alphas, args.ablation)
+    df = run(args.alphas, args.ablation, args.name, recon_dir)
     df.to_csv(res / "per_image.csv", index=False)
     summary = summarize(df)
     summary.to_csv(res / "summary.csv", index=False)
@@ -147,7 +144,7 @@ def main():
     save_json(dict(device="cpu", torch=torch.__version__, threads=torch.get_num_threads(), python=platform.python_version(),
                    processor=platform.machine()), res / "environment.json")
     plot(summary, res / "tradeoff.png")
-    crops_figure(args.alphas, res / "qualitative_crops.png")
+    crops_figure(args.alphas, res / "qualitative_crops.png", recon_dir)
     print(summary.to_string(index=False))
 
 
