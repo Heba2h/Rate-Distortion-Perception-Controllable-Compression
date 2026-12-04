@@ -9,7 +9,7 @@ x̂_α = clip[0,1]( x̂0 + s·α·tanh F_θ([x̂0, α·1]) ),  s = 0.10,  F_θ: 
 L    = MSE(x, x̂_α) + β·α·LPIPS_alex(x, x̂_α),       α ∈ {0.25, 0.5, 1} during training
 ```
 
-## Setup (Windows/Linux/macOS, CPU is enough)
+## Setup (Windows, CPU is enough)
 
 ```bash
 python -m venv .venv
@@ -17,6 +17,16 @@ python -m venv .venv
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 pip install -r requirements.txt   # pinned environment used for the reported results
 ```
+
+**macOS/Linux (Terminal):**
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+```
+
+On macOS/Linux, activation scripts are in `.venv/bin`, not `.venv/Scripts`.
 
 ## Data (not redistributed)
 
