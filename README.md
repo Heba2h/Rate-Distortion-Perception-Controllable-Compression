@@ -55,9 +55,6 @@ python realism.py --recons ../outputs/recons_v2 --alphas 0 0.25 0.5 0.75 1 --out
 python make_figures.py
 ```
 
-The LaTeX report is in `report/`. The older Markdown draft and figures not used by that report are
-preserved locally in `report/archive/`.
-
 ## Implementation notes
 
 - **Actual rate**: each image is encoded once into a real file (header: size, quality, knob byte, stream lengths;
