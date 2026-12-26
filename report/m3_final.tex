@@ -1,0 +1,387 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[round]{natbib}
+\usepackage{hyperref}
+\usepackage{enumitem}
+% Keep every figure and table inside the section where it is referenced.
+\usepackage[section]{placeins}
+
+\title{Rate--Distortion--Perception Controllable Image Compression\\
+\large Milestone 3 Final Report}
+\author{Hebatullah Ayman Mohamed Mokhtar Abdulaziz --- 2501915}
+\date{Milestone 3 --- December 2026 \\ CSE 681 --- Digital Image and Video Processing}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We study decoder-side control of the fidelity--perceptual-similarity trade-off at a fixed
+compressed rate. A pretrained, frozen scale-hyperprior codec is followed by a lightweight
+residual convolutional refiner conditioned on a scalar control. The original Stage A model
+and a larger version are trained on DIV2K crops using a combination of mean squared error
+and LPIPS; an ablation removes the control input but keeps output scaling. All control
+settings reuse the same actual compressed bytes. On Kodak images 02--24, at a mean file
+rate of 0.3112 bits per pixel, the baseline achieves 31.07 dB PSNR and 0.2322 LPIPS;
+the larger conditioned refiner at full strength achieves 30.18 dB and 0.1512 LPIPS.
+The conditioned response saturates across part of the control range. We therefore also
+evaluate a training-free interpolation between the baseline and the fully refined image.
+It preserves both endpoints and scales the pixel correction linearly, but does not guarantee
+a linear perceptual response. The evaluation includes previously unused crops from the same
+CLIC collection, two additional codec rates and paired bootstrap confidence intervals.
+At a lower rate the refiner, trained only at quality 3, still improves LPIPS on every Kodak
+image; at a higher rate full-strength refinement costs 2.5 dB without a statistically reliable
+LPIPS gain, while half-strength blending does reduce LPIPS. Results support a measured
+fixed-rate trade-off, not a proof of perceptual realism or superiority to generative codecs.
+\end{abstract}
+
+\section{Introduction}
+Lossy compression must balance the number of bits against reconstruction quality. A pixelwise
+distortion measure can favour smooth reconstructions while perceptually plausible details need
+not match the original pixels \citep{blau2019rethinking}. We ask whether the receiver can choose
+different reconstructions from one bitstream using a lightweight decoder-side control. The main
+contributions are a conditioned residual refiner, a no-conditioning ablation, and a training-free
+endpoint blend for more predictable control of the magnitude of pixel changes.
+
+\section{Related Work}
+The scale hyperprior of \citet{balle2018variational}, available through CompressAI
+\citep{begaint2020compressai}, supplies our MSE-trained baseline. The rate--distortion--perception
+framework \citep{blau2019rethinking} motivates separating pixel distortion from perceptual quality.
+LPIPS \citep{zhang2018unreasonable} measures paired feature similarity and is not itself a
+distributional realism measure. More recent controllable approaches include CRDR
+\citep{iwai2024controlling} and latent-diffusion-based compression \citep{zhou2025controllable}.
+They motivate adjustable reconstruction, but we do not reproduce them or claim a matched
+comparison against them.
+
+\section{Method}
+\subsection{Frozen codec and conditioned refiner}
+The sender encodes an RGB image $x$ with the pretrained CompressAI
+\texttt{bmshj2018\_hyperprior} model, quality 3, optimized for MSE. The bitstream contains main and
+hyper-latent strings and a header. The decoder obtains $\hat{x}_0$. After baseline selection, codec
+weights and entropy model are frozen. The conditioned refiner computes
+\begin{equation}
+\hat{x}_{\alpha}=\operatorname{clip}_{[0,1]}\left[
+\hat{x}_0+s\alpha\tanh F_\theta([\hat{x}_0,\alpha\mathbf{1}])\right],
+\qquad \alpha\in[0,1].
+\end{equation}
+Here $F_\theta$ receives the RGB reconstruction and a constant control channel. The original
+M2 refiner uses three $3\times3$ convolutions, 32 hidden channels and $s=0.1$ (about 11.3k
+parameters). The larger v2 uses six convolutions, 64 hidden channels, residual hidden layers
+and $s=0.25$ (about 152k parameters). Both use ReLU in hidden layers and a zero-initialized
+output layer. The initial setting $\alpha=0$ exactly reproduces the baseline.
+
+\begin{figure}[!htbp]
+\centering
+\fbox{Original $x$} $\longrightarrow$ \fbox{Frozen encoder} $\longrightarrow$
+\fbox{Bitstream} $\longrightarrow$ \fbox{Frozen decoder} $\longrightarrow$
+\fbox{$\hat{x}_0$}\\[8pt]
+\fbox{$\hat{x}_0$ and user control $\alpha$} $\longrightarrow$
+\fbox{Refiner or endpoint blend} $\longrightarrow$ \fbox{Output}
+\caption{Sender and receiver pipeline. All control settings reuse the same bitstream.}
+\label{fig:architecture}
+\end{figure}
+
+During training, $\alpha$ is sampled from $\{0.25,0.5,1\}$ and the refiner minimizes
+\begin{equation}
+\mathcal{L}=\operatorname{MSE}(x,\hat{x}_{\alpha})
+ +0.1\alpha\operatorname{LPIPS}_{\rm Alex}(x,\hat{x}_{\alpha}).
+\end{equation}
+We use Adam with learning rate $10^{-4}$, batch size 2 and up to five epochs. Frozen
+reconstructions are cached. On DIV2K validation, we select the checkpoint with the lowest
+LPIPS at $\alpha=1$ among those with at most a 1 dB mean PSNR drop; this constraint is
+not a per-image or test-set guarantee. For v2, epoch 5 is selected.
+
+\subsection{Ablation and endpoint blending}
+The no-knob ablation omits the $\alpha$ input channel but retains the external multiplier.
+It is a separately trained model with the same v2 architecture and training settings; its selected
+checkpoint is epoch 4. We also evaluate a training-free alternative using the \emph{same}
+conditioned v2 endpoint:
+\begin{equation}
+\hat{x}^{\rm blend}_t=(1-t)\hat{x}_0+t\hat{x}_{1},\qquad t\in[0,1].
+\end{equation}
+The endpoints equal the baseline and conditioned full-strength output. For intermediate
+settings, every pixel correction relative to $\hat{x}_0$ is scaled by $t$. This ensures
+linear change magnitude in pixel space, not monotonic LPIPS or human preference. It requires
+no retraining or additional bits. The interactive demo can cache $\hat{x}_{1}$ and interpolate
+as the slider moves. Original conditioned behaviour remains available.
+
+\section{Experimental Setup}
+\subsection{Datasets and preprocessing}
+Refiner training uses 1,600 random $128\times128$ crops from DIV2K training images 0001--0200;
+400 additional crops from these images are used for the bounded baseline fine-tune. Validation
+uses 40 random $256\times256$ crops from DIV2K images 0801--0820. Crop sampling, model
+initialization and shuffling use seed 0. Source names, coordinates and hashes are recorded in
+manifests. Kodak is evaluated at full resolution, with images 02--24 as the primary set;
+image 01 was used in an earlier pilot and is reported separately. The original CLIC evaluation
+uses the first eight images of the available 32-image archive in lexicographic order, center-cropped
+to $512\times512$. The additional M3 holdout uses the next eight source images and the same crop.
+It is a holdout of images, not a separate dataset or a broad distributional test.
+DIV2K images retain the owners' rights; Kodak's hosting page states unrestricted use based on its
+maintainer's understanding, but a formal license was not independently confirmed. The CLIC
+archive is described as containing Unsplash-licensed images; users should verify the applicable
+terms before redistributing data.
+
+\subsection{Baseline and protocol}
+The planned 200-step baseline adaptation did not improve validation rate--MSE loss (0.6612
+versus 0.6580), so the original pretrained codec was selected. On all 24 Kodak images its
+30.9722 dB PSNR, 0.96106 MS-SSIM and 0.3199 payload bpp match the published CompressAI
+quality-3 entry to the reported precision. This is a comparison with the MSE hyperprior baseline,
+not with a recent controllable generative codec.
+
+Each image is replicate-padded to a multiple of 64, compressed once, decoded and cropped to its
+original size. The same bytes are reused for every setting of every refiner. File rate is
+$8B/(HW)$, including the header; payload rate excludes the header. The reserved knob byte is in
+the header but is not used to select the control. Historical M2 evaluation CSVs counted that
+byte twice in file bpp; Kodak and CLIC file rates cited here correct the overcount, and the M3
+evaluator counts actual bytes once. Results are per-image arithmetic means. We report PSNR,
+five-scale MS-SSIM, LPIPS-Alex, CPU decoding time and actual rate. One training seed is available.
+For uncertainty, we resample \emph{images} with replacement (10{,}000 paired bootstrap resamples,
+seed 0) and report percentile 95\% intervals for the mean per-image difference between two
+methods. With 8 images these intervals are coarse. To test other rates without retraining, we
+also evaluate the pretrained CompressAI MSE hyperprior at qualities 1 and 5 with the same
+quality-3-trained v2 refiner.
+Project repository:
+\url{https://github.com/Heba2h/Rate-Distortion-Perception-Controllable-Compression}.
+
+\section{Results}
+\subsection{Kodak and original CLIC subset}
+Table~\ref{tab:kodak} reports the previously measured Kodak comparison. File rates are matched
+per image, with an average of approximately 0.3112 bpp. At full strength, v2 reduces mean LPIPS
+by 0.0810 relative to the baseline, at a cost of 0.89 dB PSNR. The paired 95\% intervals are
+$[-0.090,-0.071]$ for LPIPS and $[-0.94,-0.83]$ dB for PSNR, and LPIPS improves on all 23 images.
+For the M2 refiner, the corresponding LPIPS interval is $[-0.017,-0.011]$. On the original eight CLIC
+crops, baseline PSNR/LPIPS are 31.97/0.2126 and conditioned v2 at full strength gives
+31.01/0.1498, at approximately 0.2877 file bpp (LPIPS interval $[-0.095,-0.035]$).
+\begin{table}[!htbp]
+\centering
+\caption{Kodak 02--24 means at the same per-image bitstream. Runtime is measured on CPU
+in separate runs and depends on system load.}
+\label{tab:kodak}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Method & $\alpha$ & PSNR $\uparrow$ & MS-SSIM $\uparrow$ & LPIPS $\downarrow$ & Decode (s)\\
+\midrule
+Baseline & 0 & 31.07 & 0.9608 & 0.2322 & 0.55\\
+M2 refiner & 1 & 30.69 & 0.9589 & 0.2185 & 0.69\\
+v2 conditioned & 1 & 30.18 & 0.9534 & 0.1512 & 1.59\\
+v2 no-knob & 1 & 30.37 & 0.9546 & 0.1567 & 1.56\\
+v2u conditioned & 1 & 30.26 & 0.9540 & 0.1549 & 1.59\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The optional patch-KID experiment on Kodak uses 552 dependent $128^2$ patches, torchvision
+Inception-v3 features and 100 subsets of 200 patches. At $\alpha=1$, its estimate decreases
+from $25.1$ to $14.0$ when multiplied by $10^3$. For the endpoint blend, the same measure gives
+17.5, 12.7, 12.1 and 14.0 at $t=0.25,0.5,0.75,1$ (the $t=1$ value reproduces the conditioned
+result exactly), compared with 14.2, 15.1, 13.6 and 14.0 for the conditioned slider. The blend
+therefore also changes KID more gradually at the start. Its lower intermediate values differ from
+the full-strength value by about one subset standard deviation (1.4--1.6), so we do not claim they
+are better. Subset variation is not an independent-image
+confidence interval; this exploratory measure is not proof of improved human perception.
+
+\subsection{Control ablation and held-out CLIC crops}
+On Kodak, the conditioned v2 mean LPIPS changes from 0.2322 at $\alpha=0$ to 0.1644 at
+0.25, then 0.1519 at 0.5 and 0.1512 at 1. This response is concentrated in the early
+part of the control range. The no-knob model changes more gradually at the tested points.
+This observation does not establish a causal mechanism or guarantee per-image monotonicity.
+Sampling $\alpha$ continuously during training (v2u) changes the response but does not remove
+the observed saturation.
+
+Table~\ref{tab:holdout} compares the original conditioned slider, the separately trained
+no-knob ablation, and the proposed endpoint blend. On the eight held-out CLIC crops,
+the average file rate is 0.2821 bpp; rate is identical across variants for each image.
+At full strength, conditioned v2 improves LPIPS on seven of eight crops. One crop
+(\texttt{4cd6910a...png}) worsens from 0.0162 to 0.0236, illustrating that an average
+improvement is not a per-image guarantee. The blend and conditioned model have identical
+endpoints, but follow different paths between them. Mean pixel changes for the blend are
+proportional to the slider by construction; its mean LPIPS response is not exactly linear.
+On these crops, the full-strength LPIPS change has a 95\% interval of $[-0.098,-0.038]$.
+At slider 0.5, the blend's LPIPS is 0.0057 lower than the no-knob model's, but the interval
+$[-0.014,0.001]$ includes zero, while its PSNR is 0.04 dB lower ($[-0.069,-0.007]$). We
+therefore do not claim that blending beats the no-knob model; its advantage is that it needs
+no second trained network and ends exactly at the conditioned endpoint.
+
+\begin{table}[!htbp]
+\centering
+\caption{Previously unused CLIC crops ($n=8$): mean PSNR and LPIPS at matched per-image
+bitstreams. The no-knob and blend settings at zero share the baseline.}
+\label{tab:holdout}
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Method & Slider & PSNR $\uparrow$ & LPIPS $\downarrow$\\
+\midrule
+Baseline & 0 & 32.11 & 0.2267\\
+\midrule
+v2 conditioned & 0.25 / 0.50 & 31.69 / 31.31 & 0.1695 / 0.1571\\
+               & 0.75 / 1.00 & 31.24 / 31.16 & 0.1577 / 0.1571\\
+v2 no-knob     & 0.25 / 0.50 & 32.07 / 31.90 & 0.2060 / 0.1845\\
+               & 0.75 / 1.00 & 31.65 / 31.32 & 0.1686 / 0.1591\\
+v2 blend       & 0.25 / 0.50 & 32.06 / 31.86 & 0.2024 / 0.1788\\
+               & 0.75 / 1.00 & 31.56 / 31.16 & 0.1638 / 0.1571\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/m3_control_response.png}
+\caption{M3 CLIC holdout: mean LPIPS and mean absolute change from the baseline as functions
+of control. Endpoint blending makes the latter linear by construction; it does not guarantee
+a linear or monotonic LPIPS response.}
+\label{fig:control}
+\end{figure}
+
+\subsection{Other bitrates}
+Table~\ref{tab:rates} and Figure~\ref{fig:rates} apply the quality-3-trained v2 refiner to
+pretrained codecs at qualities 1 and 5 on Kodak 02--24; nothing was retrained. The quality-3
+row reproduces Table~\ref{tab:kodak}. At quality 1 (0.129 bpp), full-strength refinement lowers
+LPIPS on all 23 images (interval $[-0.099,-0.076]$) at a cost of only 0.33 dB. At quality 5
+(0.650 bpp), full strength costs 2.50 dB ($[-2.60,-2.41]$) and its LPIPS change
+($[-0.025,0.003]$) is not reliably different from zero; LPIPS improves on only 15 of 23 images.
+The correction learned on stronger quality-3 artifacts is too large for less-distorted inputs.
+Along the blend path at quality 5, LPIPS is lowest at $t=0.5$ (0.0826, interval of the change
+$[-0.043,-0.028]$, 22 of 23 images improved, $-0.72$ dB). Smaller blend settings can therefore
+partly compensate for this rate mismatch, but a refiner trained at each rate would be needed to
+draw conclusions about the full rate--distortion--perception surface.
+
+\begin{table}[!htbp]
+\centering
+\caption{Kodak 02--24 at three codec rates, v2 refiner trained at quality 3 only.
+Mean file bpp is identical for all rows of one quality.}
+\label{tab:rates}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Quality (bpp) & Method & PSNR $\uparrow$ & MS-SSIM $\uparrow$ & LPIPS $\downarrow$\\
+\midrule
+1 (0.129) & Baseline & 27.68 & 0.9174 & 0.3776\\
+          & Blend $t=0.5$ & 27.60 & 0.9164 & 0.3197\\
+          & v2 $\alpha=1$ & 27.35 & 0.9125 & 0.2904\\
+\midrule
+3 (0.311) & Baseline & 31.07 & 0.9608 & 0.2322\\
+          & Blend $t=0.5$ & 30.87 & 0.9593 & 0.1785\\
+          & v2 $\alpha=1$ & 30.18 & 0.9534 & 0.1512\\
+\midrule
+5 (0.650) & Baseline & 34.60 & 0.9834 & 0.1183\\
+          & Blend $t=0.5$ & 33.88 & 0.9809 & 0.0826\\
+          & v2 $\alpha=1$ & 32.10 & 0.9722 & 0.1061\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.7\linewidth]{figures/m3_rates.png}
+\caption{PSNR--LPIPS points for the conditioned slider and the blend at three codec rates
+(Kodak 02--24). Each curve starts at its baseline (right end, highest PSNR).}
+\label{fig:rates}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{figures/qualitative_crops_v2.png}
+\caption{Previously selected Kodak crops: original and conditioned v2 outputs at increasing
+control values from the same bitstream. These examples show texture changes and, on some
+smooth regions, ripple artifacts; they are illustrative rather than representative sampling.}
+\label{fig:qual}
+\end{figure}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.49\linewidth]{figures/demo_conditioned.png}\hfill
+\includegraphics[width=0.49\linewidth]{figures/demo_blend.png}
+\caption{Interactive demo windows for Kodak image 23 (0.158 bpp), both at slider position 0.5 and
+decoded from the same bitstream. Left: conditioned v2 (PSNR 33.35 dB, LPIPS 0.1001, mean change
+1.67/255). Right: endpoint blend (PSNR 33.97 dB, LPIPS 0.1218, mean change 0.88/255). Each window
+shows the original, the baseline, the current output and an amplified ($\times10$) difference map.
+The demo automatically zooms into the $128\times128$ region where the full-strength output changes
+most, so the crops show stronger effects than a typical region.}
+\label{fig:demo}
+\end{figure}
+
+\section{Discussion and Limitations}
+The experiments demonstrate fixed-rate control at three rates rather than a full
+rate--distortion--perception surface. The refiner was trained only at quality 3 and over-corrects
+at quality 5, and perceptual scores do not establish human preference.
+The endpoint blend changes the path between existing reconstructions rather than learning a
+new endpoint; intermediate images may contain artifacts or worse LPIPS. The v2u experiment
+was motivated by Kodak observations, so Kodak was not fully untouched during development.
+The M3 holdout contains only eight additional images from the same CLIC collection. The
+results use one training seed, and no matched evaluation against CRDR or another recent
+generative codec was performed. Training and evaluation ran on CPU; a macOS/MPS environment
+was not validated. Rate-specific training, independent datasets, multiple seeds and human
+evaluation would be needed for broader conclusions.
+
+\section{Progress Across Milestones}
+\label{sec:milestones}
+Table~\ref{tab:milestones} summarizes how the project developed. Milestone~1 was prepared by a
+three-member team. The other two members then left the course, so Milestones~2 and~3 were
+completed by one student. The scope was adjusted accordingly: optional Stage~B (internal
+feature modulation) and a matched comparison against a published controllable codec were not
+attempted. The required five-setting sweep and no-knob ablation were completed in Milestone~2.
+
+\begin{table}[!htbp]
+\centering
+\caption{Comparison of the three milestones. Numbers are Kodak 02--24 means at
+quality 3 (0.311 bpp) unless stated otherwise.}
+\label{tab:milestones}
+\small
+\begin{tabular}{@{}p{0.15\linewidth}p{0.25\linewidth}p{0.25\linewidth}p{0.25\linewidth}@{}}
+\toprule
+ & \textbf{M1: Proposal} & \textbf{M2: Implementation} & \textbf{M3: Final}\\
+\midrule
+Team & Three students & One student & One student\\
+\addlinespace
+Methods & \emph{Proposed:} frozen MSE hyperprior; conditioned residual CNN refiner (Stage~A)
+    trained with MSE $+\,\beta\alpha$\,LPIPS; optional FiLM-style modulation (Stage~B)
+  & Bounded 200-step codec fine-tune (rejected on validation); Stage~A refiner with
+    $\beta$ screen; capacity and correction-scale screen (v2: width 64, depth 6, $s=0.25$);
+    continuous-$\alpha$ training (v2u); no-knob ablation
+  & Training-free endpoint blend $(1-t)\hat{x}_0+t\hat{x}_1$; same refiner applied to
+    pretrained codecs at qualities 1 and 5 (no retraining)\\
+\addlinespace
+Evaluation & \emph{Planned:} actual bpp, PSNR, MS-SSIM, LPIPS, decode time; $\alpha\in\{0,0.5,1\}$
+  & Real bitstreams, five-setting sweep, Kodak and 8 CLIC crops, exploratory patch-KID
+  & Corrected file bpp; 8 held-out CLIC crops; paired bootstrap 95\% intervals; blend
+    patch-KID; mean pixel change vs.\ slider\\
+\addlinespace
+Deliverables & Proposal and literature review
+  & Code, pretrained-baseline reproduction, slider demo, progress report
+  & Blend mode and screenshot option in the demo, tests, final report\\
+\addlinespace
+Best LPIPS result & None (planned only) & 0.232 $\to$ 0.151 (v2, $-$0.89 dB)
+  & Same endpoint; interval $[-0.090,-0.071]$, all 23 images improved\\
+\addlinespace
+Slider behaviour & Assumed smooth (hypothetical plot) & Saturation found: most change by $\alpha=0.25$
+  & Blend gives proportional pixel change without retraining\\
+\addlinespace
+Rates tested & Planned: one & One (quality 3) & Three (qualities 1, 3, 5)\\
+\addlinespace
+Test images & Planned: Kodak, 8 CLIC & Kodak, 8 CLIC & Plus 8 held-out CLIC crops\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Conclusion}
+A frozen hyperprior and small decoder-side refiner allow different reconstructions from the same
+bitstream. The larger refiner improved average paired LPIPS at the cost of pixel fidelity, while
+its slider showed saturation. Endpoint blending offers exactly proportional pixel-space changes
+without retraining, but its perceptual behaviour remains empirical and its endpoints are unchanged.
+The refiner transfers to a lower rate but over-corrects at a higher one; next steps are training
+one refiner per rate (or conditioning on rate), multiple seeds and a human study.
+
+\section*{Individual Contributions and AI Use}
+Milestone~1 was prepared jointly by Meqdad Amr Shawky Maarouf Ashour, Hebatullah Ayman Mohamed
+Mokhtar Abdulaziz and Youssef Salah Hamed Aly. Hebatullah Ayman Mohamed Mokhtar Abdulaziz
+completed all Milestone~2 and Milestone~3 work alone: data preparation, baseline reproduction,
+model implementation and training, evaluation, demo and reports. AI assistance was used for code
+scaffolding, debugging, experimental analysis and report drafting; the reported measurements come
+from local runs.
+
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+\end{document}
