@@ -1,22 +1,42 @@
-# Rate–Distortion–Perception Controllable Image Compression (CSE 681, Milestone 2)
+# Rate–Distortion–Perception Controllable Image Compression (CSE 681, Final — Milestone 3)
 
-A frozen `bmshj2018_hyperprior` (quality 3, MSE) codec plus a tiny knob-conditioned residual refiner (Stage A).
-One bitstream is decoded once; the receiver picks α ∈ [0, 1] to move between fidelity (α = 0, exact baseline) and
-perceptual similarity (α = 1).
+A frozen `bmshj2018_hyperprior` (MSE) codec followed by a small decoder-side residual refiner.
+Each image is encoded **once**; the receiver moves a slider α ∈ [0, 1] between pixel fidelity
+(α = 0, the exact baseline) and perceptual similarity (α = 1). All slider settings reuse the same bytes,
+so they are compared at exactly the same bitrate.
 
 ```
-x̂_α = clip[0,1]( x̂0 + s·α·tanh F_θ([x̂0, α·1]) ),  s = 0.10,  F_θ: Conv 4→32→32→3 (11.3k params)
-L    = MSE(x, x̂_α) + β·α·LPIPS_alex(x, x̂_α),       α ∈ {0.25, 0.5, 1} during training
+Conditioned refiner:  x̂_α = clip[0,1]( x̂0 + s·α·tanh F_θ([x̂0, α·1]) )
+Training loss:        L   = MSE(x, x̂_α) + β·α·LPIPS_alex(x, x̂_α),   β = 0.1,  α ∈ {0.25, 0.5, 1}
+Endpoint blend (M3):  x̂_t = (1 − t)·x̂0 + t·x̂_1                     (training-free, t ∈ [0, 1])
 ```
+
+| Model | Architecture | Notes |
+|---|---|---|
+| M2 refiner | 3 convs, 32 channels, s = 0.10 (11.3k params) | Milestone 1 Stage A design |
+| **v2 refiner** (main model) | 6 convs, 64 channels, residual hidden layers, s = 0.25 (152k params) | Chosen by a validation screen |
+| v2u | Same as v2, α sampled uniformly during training | Tried to reduce slider saturation |
+| No-knob ablations | Same as M2 / v2 without the α input channel | Required ablation |
+| **Endpoint blend** (M3) | Linear mix of baseline and v2 at α = 1 | No retraining; pixel change proportional to the slider |
+
+**Headline results** (Kodak 02–24, quality 3, 0.311 bpp; full details in the final report):
+
+| Method | PSNR (dB) ↑ | LPIPS ↓ |
+|---|---|---|
+| Baseline (α = 0) | 31.07 | 0.2322 |
+| v2, α = 1 | 30.18 | 0.1512 |
+| Blend, t = 0.5 | 30.87 | 0.1785 |
+
+v2 at full strength lowers LPIPS on all 23 images (95% interval of the mean change: −0.090 to −0.071).
+The conditioned slider saturates (most change happens by α = 0.25); the endpoint blend changes gradually.
+The refiner, trained at quality 3 only, still helps at quality 1 but over-corrects at quality 5.
+
+**Reports:** `report/m3_final.tex` (final, Milestone 3) and `report/main.tex` (Milestone 2 progress report).
+Milestone 1 was prepared by a three-member team; Milestones 2 and 3 were completed by one student.
 
 ## Setup (Windows/Linux/macOS, CPU is enough)
 
-Run these commands from the cloned project root. The improvements are on
-`feature/controllable-refiner-improvements`; switch to that branch if your clone opened on `main`:
-
-```bash
-git switch feature/controllable-refiner-improvements
-```
+Run these commands from the cloned project root.
 
 The `.venv` virtual environment is not included in Git. Create it on each computer rather than
 copying it between Windows and macOS. Project scripts are in `src/`, not inside `.venv`.
@@ -50,11 +70,12 @@ You do not need DIV2K or the training steps below to try the demo:
 2. Obtain `baseline_frozen.pth` from the project owner and place it in `outputs/checkpoints/`.
    This selected codec checkpoint is excluded from Git, so a fresh clone does not contain it.
 3. Keep the selected refiner `.pth` files and accompanying `.json` configurations in
-   `outputs/checkpoints/`; these are included on the feature branch.
+   `outputs/checkpoints/`; these are included in the repository.
 4. Supply your own image and run from the project root:
 
 ```bash
 python src/demo.py --image "path/to/image.png" --interactive --model v2
+python src/demo.py --image "path/to/image.png" --interactive --model v2 --linear-blend   # M3 smoother slider
 ```
 
 Replace the example image path with a real path on your computer. On Windows, use a Windows path
@@ -88,11 +109,13 @@ Evaluation tables and figures are grouped by model in `outputs/results/m2/`, `ou
 `outputs/results/v2u/`; reconstructions remain in `outputs/recons/`, `outputs/recons_v2/`, and
 `outputs/recons_v2u/`.
 
-To repeat the improvement grid, or evaluate a named model:
+To repeat the improvement grid, train the v2/v2u models, or evaluate a named model:
 
 ```bash
 python train_refiner.py --grid-screen
 python train_refiner.py --grid-screen --grid-betas 0.1 --grid-s 0.25 --grid-hidden 64 --grid-depth 3 6
+python train_refiner.py --name v2 --skip-screen 0.1 --s 0.25 --hidden 64 --depth 6 --ablation   # ~25 min CPU
+python train_refiner.py --name v2u --skip-screen 0.1 --s 0.25 --hidden 64 --depth 6 --alpha-mode uniform
 python evaluate.py --name v2 --ablation --alphas 0 0.25 0.5 0.75 1
 python realism.py --recons ../outputs/recons_v2 --alphas 0 0.25 0.5 0.75 1 --out ../outputs/results/v2/realism_kid.json
 python make_figures.py
@@ -126,6 +149,10 @@ Quality 1 and 5 use the pretrained CompressAI weights (downloaded on first use);
 - **Selection rules** (DIV2K valid only): baseline = original vs fine-tuned by rate–MSE loss; β and epoch = lowest
   LPIPS at α = 1 subject to ≤ 1 dB mean PSNR drop.
 - **Ablation**: same refiner without the knob input channel but keeping the outer α multiplier.
+- **Endpoint blend**: the demo and evaluator compute the v2 output at α = 1 once and mix it linearly with the
+  baseline. Both ends equal the conditioned model's ends; intermediate LPIPS is measured, not guaranteed.
+- **Uncertainty**: `stats.py` resamples images (10,000 paired bootstrap resamples, seed 0) and reports
+  95% percentile intervals for mean per-image differences.
 - Kodak 01 was used in an earlier pilot, so it is reported separately; the primary aggregate is Kodak 02–24.
 
 ## Demo: try the knob on any image
