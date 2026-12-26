@@ -115,7 +115,7 @@ To repeat the improvement grid, train the v2/v2u models, or evaluate a named mod
 ```bash
 python train_refiner.py --grid-screen
 python train_refiner.py --grid-screen --grid-betas 0.1 --grid-s 0.25 --grid-hidden 64 --grid-depth 3 6
-python train_refiner.py --name v2 --skip-screen 0.1 --s 0.25 --hidden 64 --depth 6 --ablation   # ~25 min CPU
+python train_refiner.py --name v2 --skip-screen 0.1 --s 0.25 --hidden 64 --depth 6 --ablation   # ~45 min CPU
 python train_refiner.py --name v2u --skip-screen 0.1 --s 0.25 --hidden 64 --depth 6 --alpha-mode uniform
 python evaluate.py --name v2 --ablation --alphas 0 0.25 0.5 0.75 1
 python realism.py --recons ../outputs/recons_v2 --alphas 0 0.25 0.5 0.75 1 --out ../outputs/results/v2/realism_kid.json
