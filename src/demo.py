@@ -8,7 +8,8 @@ from pathlib import Path
 
 import torch
 
-from common import OUT, decode, encode, load_codec, load_refiner, load_rgb, lpips_fn, ms_ssim, psnr, to_pil, to_tensor
+from common import (OUT, blend_refinement, decode, encode, load_codec, load_refiner, load_rgb, lpips_fn, ms_ssim, psnr,
+                    to_pil, to_tensor)
 
 
 def load_models(name="", noknob=False):
@@ -28,6 +29,10 @@ def main():
     ap.add_argument("--out", default=str(OUT / "demo"))
     ap.add_argument("--model", default="", choices=["", "v2", "v2u"], help="refiner: '' = Milestone 2, 'v2' = larger refiner (best), 'v2u' = v2 trained with continuous alpha")
     ap.add_argument("--noknob", action="store_true", help="use the no-knob ablation of the chosen model ('' or 'v2')")
+    ap.add_argument("--linear-blend", action="store_true",
+                    help="linearly blend the baseline with the model's alpha=1 output")
+    ap.add_argument("--snapshot", metavar="DIR",
+                    help="with --interactive: save the demo window at each --alpha value instead of opening it")
     args = ap.parse_args()
 
     net, ref = load_models(args.model, args.noknob)
@@ -44,8 +49,20 @@ def main():
 
     # Receiver: decode the same file once; the knob only affects the refiner.
     x0 = decode(net, (out / f"{stem}.bin").read_bytes())
+    endpoint = ref(x0, 1.0) if args.linear_blend else None
+
+    def refine(a):
+        if a == 0:
+            return x0
+        if endpoint is not None:
+            return blend_refinement(x0, endpoint, a)
+        return ref(x0, a)
 
     if args.interactive:
+        if args.snapshot:
+            import matplotlib
+
+            matplotlib.use("Agg")
         import matplotlib.pyplot as plt
         import numpy as np
         from matplotlib.widgets import Slider
@@ -59,7 +76,7 @@ def main():
             cx, cy = args.crop
         else:
             # default: the crop where alpha=1 changes the image most
-            d1 = (ref(x0, 1.0) - x0).abs().mean(1, keepdim=True)
+            d1 = (refine(1.0) - x0).abs().mean(1, keepdim=True)
             pooled = torch.nn.functional.avg_pool2d(d1, cs, stride=max(1, cs // 4))
             iy, ix = divmod(int(pooled.flatten().argmax()), pooled.shape[-1])
             cx, cy = ix * max(1, cs // 4), iy * max(1, cs // 4)
@@ -81,7 +98,7 @@ def main():
 
         def update(a):
             with torch.no_grad():
-                y = ref(x0, a) if a > 0 else x0
+                y = refine(a)
                 a_cur.set_title(f"α = {a:.2f}   PSNR {psnr(y, x):.2f} dB   LPIPS {lpips_fn(y, x).item():.4f}")
             d = (y - x0).abs().mean(1)[0].numpy() * 255
             a_diff.set_title(f"|α-image − baseline| ×{args.gain} (mean {d.mean():.2f}/255, max {d.max():.0f}/255)")
@@ -91,12 +108,23 @@ def main():
 
         slider.on_changed(update)
         update(0.0)
+        if args.snapshot:
+            snap = Path(args.snapshot)
+            snap.mkdir(parents=True, exist_ok=True)
+            mode = "blend" if args.linear_blend else ("noknob" if args.noknob else "conditioned")
+            for a in args.alpha:
+                slider.set_val(a)
+                path = snap / f"{stem}_{args.model or 'm2'}_{mode}_alpha{a:.2f}.png"
+                fig.savefig(path, dpi=80)
+                print("saved", path)
+            plt.close(fig)
+            return
         plt.show()
         return
 
     for a in args.alpha:
         assert 0.0 <= a <= 1.0, "alpha must be in [0, 1]"
-        y = ref(x0, a) if a > 0 else x0
+        y = refine(a)
         path = out / f"{stem}_alpha{a:.2f}.png"
         to_pil(y).save(path)
         print(f"  alpha={a:.2f}  PSNR {psnr(y, x):.2f} dB  MS-SSIM {ms_ssim(y, x):.4f}  LPIPS {lpips_fn(y, x).item():.4f}  -> {path}")
