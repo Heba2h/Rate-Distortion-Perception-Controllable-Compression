@@ -67,10 +67,11 @@ The current implementation runs on CPU.
 You do not need DIV2K or the training steps below to try the demo:
 
 1. Complete setup above.
-2. Obtain `baseline_frozen.pth` from the project owner and place it in `outputs/checkpoints/`.
-   This selected codec checkpoint is excluded from Git, so a fresh clone does not contain it.
-3. Keep the selected refiner `.pth` files and accompanying `.json` configurations in
-   `outputs/checkpoints/`; these are included in the repository.
+2. Nothing else is needed: if `outputs/checkpoints/baseline_frozen.pth` is missing (it is excluded from Git),
+   the code downloads the CompressAI pretrained quality-3 weights instead. These are identical to the selected
+   baseline, because the fine-tuned candidate was rejected (`outputs/baseline_selection.json`).
+3. The selected refiner `.pth` files and their `.json` configurations in `outputs/checkpoints/` are
+   included in the repository.
 4. Supply your own image and run from the project root:
 
 ```bash

@@ -13,10 +13,28 @@ import evaluate
 import evaluate_m3
 import pandas as pd
 import stats
+import common
 from common import blend_refinement, sha256
 
 
 class EvaluateTests(unittest.TestCase):
+    def test_missing_baseline_falls_back_only_when_original_was_selected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            (out / "checkpoints").mkdir()
+            selection = out / "baseline_selection.json"
+            with (
+                patch.object(common, "OUT", out),
+                patch.object(common, "BASELINE", out / "checkpoints" / "baseline_frozen.pth"),
+                patch.object(common, "load_codec", return_value="pretrained") as load,
+            ):
+                selection.write_text(json.dumps({"chosen": "original"}), encoding="utf-8")
+                self.assertEqual(common.load_baseline(), "pretrained")
+                load.assert_called_once_with()
+                selection.write_text(json.dumps({"chosen": "finetuned"}), encoding="utf-8")
+                with self.assertRaises(FileNotFoundError):
+                    common.load_baseline()
+
     def test_bootstrap_pairs_by_image_not_row_order(self):
         base = pd.DataFrame(dict(image=["a", "b", "c"], variant="refiner", alpha=0.0,
                                  psnr=[30.0, 31.0, 32.0], lpips=[0.3, 0.2, 0.1]))
@@ -48,7 +66,7 @@ class EvaluateTests(unittest.TestCase):
             image = path / "input.png"
             Image.new("RGB", (2, 2)).save(image)
             with (
-                patch.object(evaluate, "load_codec", return_value=object()),
+                patch.object(evaluate, "load_baseline", return_value=object()),
                 patch.object(evaluate, "load_refiner", return_value=model),
                 patch.object(evaluate, "encode", return_value=(blob, 13, 2)),
                 patch.object(evaluate, "decode", return_value=x),

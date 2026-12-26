@@ -57,7 +57,7 @@ def main():
                        OUT / "checkpoints" / "baseline_frozen.pth",
                        OUT / "checkpoints" / "refiner_v2_selected.pth",
                        OUT / "checkpoints" / "refiner_v2_noknob_selected.pth",
-                   ]}), result_dir / "environment.json")
+                   ] if p.exists()}), result_dir / "environment.json")
 
     fig, axes = plt.subplots(1, 2, figsize=(10, 4))
     for variant, label in [("refiner", "v2 conditioned"), ("noknob", "v2 no-knob"),

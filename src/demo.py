@@ -8,12 +8,12 @@ from pathlib import Path
 
 import torch
 
-from common import (OUT, blend_refinement, decode, encode, load_codec, load_refiner, load_rgb, lpips_fn, ms_ssim, psnr,
-                    to_pil, to_tensor)
+from common import (blend_refinement, decode, encode, load_baseline, load_refiner, load_rgb, lpips_fn, ms_ssim, psnr,
+                    to_pil, to_tensor, OUT)
 
 
 def load_models(name="", noknob=False):
-    return load_codec(OUT / "checkpoints" / "baseline_frozen.pth"), load_refiner(name, noknob)
+    return load_baseline(), load_refiner(name, noknob)
 
 
 @torch.no_grad()

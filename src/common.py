@@ -81,6 +81,23 @@ def load_codec(state_path=None, quality=QUALITY):
     return net.eval().to(DEVICE)
 
 
+BASELINE = OUT / "checkpoints" / "baseline_frozen.pth"
+
+
+def load_baseline():
+    """Load the selected frozen codec.
+
+    The selection step chose the original pretrained weights, so if the (Git-ignored) checkpoint
+    is missing, the identical CompressAI weights are downloaded instead.
+    """
+    if BASELINE.exists():
+        return load_codec(BASELINE)
+    selection = OUT / "baseline_selection.json"
+    if selection.exists() and load_json(selection).get("chosen") == "original":
+        return load_codec()
+    raise FileNotFoundError(f"{BASELINE} is missing; run finetune_baseline.py to recreate it.")
+
+
 # ---------- Bitstream container ----------
 # Header: magic(2) H(2) W(2) quality(1) knob(1) nstreams(1) zshape(4) + len(4) per stream
 MAGIC = b"RD"

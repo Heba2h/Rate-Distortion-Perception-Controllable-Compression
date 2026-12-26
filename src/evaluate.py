@@ -2,8 +2,8 @@
 import argparse
 import platform
 
-from common import (DATA, OUT, Timer, blend_refinement, load_refiner, decode, encode, load_codec, load_json, load_rgb,
-                    lpips_fn, ms_ssim, psnr, save_json, to_pil, to_tensor)  # first: sets cache dirs
+from common import (DATA, OUT, Timer, blend_refinement, load_baseline, load_refiner, decode, encode, load_codec, load_json,
+                    load_rgb, lpips_fn, ms_ssim, psnr, save_json, to_pil, to_tensor)  # first: sets cache dirs
 
 import matplotlib
 
@@ -28,7 +28,7 @@ def datasets():
 def run(alphas, with_ablation, name, recon_dir, image_sets=None, with_blend=False, quality=None):
     torch.set_num_threads(max(1, torch.get_num_threads()))
     if quality is None:
-        net = load_codec(OUT / "checkpoints" / "baseline_frozen.pth")
+        net = load_baseline()
     else:
         net = load_codec(quality=quality)
     ref = load_refiner(name)
