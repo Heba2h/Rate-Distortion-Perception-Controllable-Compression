@@ -34,7 +34,7 @@ The refiner, trained at quality 3 only, still helps at quality 1 but over-correc
 **Reports:** the Milestone 2 and Milestone 3 reports were submitted through the course LMS.
 Milestone 1 was prepared by a three-member team; Milestones 2 and 3 were completed by one student.
 
-## Setup (Windows/Linux/macOS, CPU is enough)
+## Setup (Windows, CPU is enough)
 
 Run these commands from the cloned project root.
 
@@ -49,18 +49,6 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt --extra-index-url https://download.pytorch.org/whl/cpu
 ```
-
-**macOS/Linux (Terminal):**
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install -r requirements.txt
-```
-
-On macOS/Linux, activation scripts are in `.venv/bin`, not `.venv/Scripts`.
-On macOS, use the standard package index above rather than the Windows/Linux CPU wheel index.
-The current implementation runs on CPU.
 
 ## Test without training
 
