@@ -3,7 +3,7 @@ import platform
 
 import torch
 
-from common import DATA, OUT, ROOT, center_crop, load_json, load_rgb, save_json, sha256
+from common import DATA, OUT, center_crop, load_json, load_rgb, save_json, sha256
 from evaluate import plot, plt, run, summarize
 
 ALPHAS = [0.0, 0.25, 0.5, 0.75, 1.0]
@@ -74,7 +74,6 @@ def main():
         ax.legend(fontsize=8)
     fig.tight_layout()
     fig.savefig(result_dir / "control_response.png", dpi=180)
-    fig.savefig(ROOT / "report" / "figures" / "m3_control_response.png", dpi=180)
     plt.close(fig)
     print(summary.to_string(index=False))
 

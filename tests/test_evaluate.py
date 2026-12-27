@@ -12,12 +12,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import evaluate
 import evaluate_m3
 import pandas as pd
+import prepare_data
 import stats
 import common
 from common import blend_refinement, sha256
 
 
 class EvaluateTests(unittest.TestCase):
+    def test_prepare_data_says_how_to_get_missing_images(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaisesRegex(SystemExit, "download_div2k.py"):
+                prepare_data.extract(Path(tmp) / "missing.zip", range(1, 3), Path(tmp) / "train")
+
     def test_missing_baseline_falls_back_only_when_original_was_selected(self):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)

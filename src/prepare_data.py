@@ -14,6 +14,8 @@ def extract(zip_path, ids, dst):
     wanted = {f"{i:04d}.png" for i in ids}
     if all((dst / w).exists() for w in wanted):
         return
+    if not zip_path.exists():
+        raise SystemExit(f"DIV2K images are missing from {dst}. Run `python download_div2k.py` first.")
     with zipfile.ZipFile(zip_path) as z:
         for info in z.infolist():
             name = info.filename.rsplit("/", 1)[-1]
@@ -53,7 +55,8 @@ def main():
     save_json(dict(seed=SEED, refiner_train=refiner, baseline_ft=baseline, valid=valid), DATA / "manifest_div2k.json")
 
     kodak = sorted((DATA / "kodak").glob("kodim*.png"))
-    assert len(kodak) == 24, f"expected 24 Kodak images, found {len(kodak)}"
+    if len(kodak) != 24:
+        raise SystemExit(f"Expected 24 Kodak images, found {len(kodak)}. Run `python download_div2k.py` first.")
     save_json([dict(file=p.name, sha256=sha256(p)) for p in kodak], DATA / "manifest_kodak.json")
 
     clic_src = sorted((DATA / "clic_raw").rglob("*.png"), key=lambda p: p.relative_to(DATA / "clic_raw").as_posix())[:8]
@@ -63,7 +66,8 @@ def main():
     for p in clic_src:
         center_crop(load_rgb(p), 512).save(clic_dir / p.name)
         clic.append(dict(relative_path=p.relative_to(DATA / "clic_raw").as_posix(), sha256=sha256(p), crop="center 512x512"))
-    save_json(clic, DATA / "manifest_clic.json")
+    if clic:  # CLIC is optional; keep the committed manifest when it is not downloaded
+        save_json(clic, DATA / "manifest_clic.json")
     print(f"refiner crops {len(refiner)}, baseline crops {len(baseline)}, valid crops {len(valid)}, kodak {len(kodak)}, clic {len(clic)}")
 
 

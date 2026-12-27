@@ -31,7 +31,7 @@ v2 at full strength lowers LPIPS on all 23 images (95% interval of the mean chan
 The conditioned slider saturates (most change happens by α = 0.25); the endpoint blend changes gradually.
 The refiner, trained at quality 3 only, still helps at quality 1 but over-corrects at quality 5.
 
-**Reports:** `report/m3_final.tex` (final, Milestone 3) and `report/main.tex` (Milestone 2 progress report).
+**Reports:** the Milestone 2 and Milestone 3 reports were submitted through the course LMS.
 Milestone 1 was prepared by a three-member team; Milestones 2 and 3 were completed by one student.
 
 ## Setup (Windows/Linux/macOS, CPU is enough)
@@ -89,15 +89,19 @@ weights, so internet access may be required. No training is performed by this co
 |---|---|---|
 | DIV2K train | IDs 0001–0200 → 1,600 random 128² crops (refiner) + 400 separate 128² crops (baseline fine-tune) | `python src/download_div2k.py` (fetches only the needed files via HTTP range requests) |
 | DIV2K valid | IDs 0801–0820 → 40 random 256² crops (β/epoch/baseline selection) | same script |
-| Kodak | 24 images, full resolution → `data/kodak/kodimNN.png` | https://r0k.us/graphics/kodak/ |
+| Kodak | 24 images, full resolution → `data/kodak/kodimNN.png` | same script (from https://r0k.us/graphics/kodak/) |
 | CLIC 2025 valid (= CLIC 2024 image test, 32 PNGs) | first 8 PNGs (lexicographic) → 512² centre crops | extract `clic2024_image_test.zip` (SHA-256 `F61A2EE3646D010F1ABCFD090AE3403546499B6E95924DEF4A34ECE76DBA0379`) into `data/clic_raw/` |
 
 Crop coordinates, source filenames and SHA-256 hashes are written to `data/manifest_*.json` (seed 0).
 
 ## Run (in order)
 
+Only needed to retrain or re-run the evaluation; the demo works without these steps.
+Retraining overwrites the saved weights in `outputs/checkpoints/`.
+
 ```bash
 cd src
+python download_div2k.py           # DIV2K subsets + Kodak; skips files already there
 python prepare_data.py             # crops + manifests                      (~2 min)
 python finetune_baseline.py        # 200-step fine-tune, pick by val R+λ·255²·MSE (~2 min)
 python train_refiner.py --epochs 5 --ablation   # β screen, Stage A, no-knob ablation (~25 min CPU)

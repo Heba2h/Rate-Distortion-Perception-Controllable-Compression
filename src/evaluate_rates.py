@@ -47,7 +47,6 @@ def main():
     ax.legend(fontsize=7)
     fig.tight_layout()
     fig.savefig(res / "rates.png", dpi=180)
-    fig.savefig(OUT.parent / "report" / "figures" / "m3_rates.png", dpi=180)
     print(p[["quality", "variant", "alpha", "bpp_file", "psnr", "ms_ssim", "lpips", "frac_lpips_improved"]].to_string(index=False))
 
 
