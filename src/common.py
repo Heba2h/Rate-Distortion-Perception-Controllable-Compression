@@ -70,14 +70,32 @@ def unpad(x, hw):
     return x[..., : hw[0], : hw[1]]
 
 
-def load_codec(state_path=None):
+def load_codec(state_path=None, quality=QUALITY):
     from compressai.zoo import bmshj2018_hyperprior
 
-    net = bmshj2018_hyperprior(quality=QUALITY, metric="mse", pretrained=True)
+    net = bmshj2018_hyperprior(quality=quality, metric="mse", pretrained=True)
     if state_path is not None:
         net.load_state_dict(torch.load(state_path, map_location="cpu"))
     net.update(force=True)
+    net.quality = quality
     return net.eval().to(DEVICE)
+
+
+BASELINE = OUT / "checkpoints" / "baseline_frozen.pth"
+
+
+def load_baseline():
+    """Load the selected frozen codec.
+
+    The selection step chose the original pretrained weights, so if the (Git-ignored) checkpoint
+    is missing, the identical CompressAI weights are downloaded instead.
+    """
+    if BASELINE.exists():
+        return load_codec(BASELINE)
+    selection = OUT / "baseline_selection.json"
+    if selection.exists() and load_json(selection).get("chosen") == "original":
+        return load_codec()
+    raise FileNotFoundError(f"{BASELINE} is missing; run finetune_baseline.py to recreate it.")
 
 
 # ---------- Bitstream container ----------
@@ -85,8 +103,8 @@ def load_codec(state_path=None):
 MAGIC = b"RD"
 
 
-def pack_bitstream(strings, zshape, hw, alpha_byte=0):
-    header = MAGIC + struct.pack(">HHBBB", hw[0], hw[1], QUALITY, alpha_byte, len(strings))
+def pack_bitstream(strings, zshape, hw, alpha_byte=0, quality=QUALITY):
+    header = MAGIC + struct.pack(">HHBBB", hw[0], hw[1], quality, alpha_byte, len(strings))
     header += struct.pack(">HH", *zshape)
     header += b"".join(struct.pack(">I", len(s[0])) for s in strings)
     payload = b"".join(s[0] for s in strings)
@@ -113,7 +131,7 @@ def unpack_bitstream(blob):
 def encode(net, x):
     xp, hw = pad(x)
     out = net.compress(xp)
-    return pack_bitstream(out["strings"], tuple(out["shape"]), hw)
+    return pack_bitstream(out["strings"], tuple(out["shape"]), hw, quality=getattr(net, "quality", QUALITY))
 
 
 @torch.no_grad()
@@ -149,6 +167,15 @@ class Refiner(nn.Module):
         for conv in self.extra:
             h = h + F.relu(conv(h))
         return (x0 + self.s * a * torch.tanh(self.c3(h))).clamp(0, 1)
+
+
+def blend_refinement(x0, refined, alpha):
+    """Interpolate between the baseline and a fully refined reconstruction."""
+    if alpha == 0:
+        return x0
+    if alpha == 1:
+        return refined
+    return x0 + alpha * (refined - x0)
 
 
 def load_refiner(name="", noknob=False):

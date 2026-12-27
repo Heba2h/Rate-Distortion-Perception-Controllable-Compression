@@ -1,4 +1,4 @@
-"""Download only the needed DIV2K images from the remote zips via HTTP range requests (no full 3.5 GB download)."""
+"""Download the datasets: the needed DIV2K images (HTTP range requests, no full 3.5 GB download) and the 24 Kodak images."""
 import struct
 import sys
 import urllib.request
@@ -8,6 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BASE = "https://data.vision.ee.ethz.ch/cvl/DIV2K/"
+KODAK_URL = "https://r0k.us/graphics/kodak/kodak/"
 JOBS = [("DIV2K_train_HR.zip", range(1, 201), ROOT / "data" / "div2k" / "train"),
         ("DIV2K_valid_HR.zip", range(801, 821), ROOT / "data" / "div2k" / "valid")]
 
@@ -62,7 +63,23 @@ def fetch(url, entry, dst):
     print("ok", dst.name, flush=True)
 
 
+def fetch_kodak(i):
+    dst = ROOT / "data" / "kodak" / f"kodim{i:02d}.png"
+    if dst.exists():
+        return
+    with urllib.request.urlopen(f"{KODAK_URL}{dst.name}", timeout=120) as r:
+        data = r.read()
+    tmp = dst.with_suffix(".part")
+    tmp.write_bytes(data)
+    tmp.replace(dst)
+    print("ok", dst.name, flush=True)
+
+
 def main():
+    (ROOT / "data" / "kodak").mkdir(parents=True, exist_ok=True)
+    print("Kodak: fetching 24 images", flush=True)
+    with ThreadPoolExecutor(6) as ex:
+        list(ex.map(fetch_kodak, range(1, 25)))
     for zname, ids, dst in JOBS:
         dst.mkdir(parents=True, exist_ok=True)
         url = BASE + zname

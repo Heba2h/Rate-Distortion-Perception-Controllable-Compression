@@ -2,8 +2,8 @@
 import argparse
 import platform
 
-from common import (DATA, OUT, Timer, load_refiner, decode, encode, load_codec, load_json, load_rgb, lpips_fn, ms_ssim,
-                    psnr, save_json, to_pil, to_tensor)  # first: sets cache dirs
+from common import (DATA, OUT, Timer, blend_refinement, load_baseline, load_refiner, decode, encode, load_codec, load_json,
+                    load_rgb, lpips_fn, ms_ssim, psnr, save_json, to_pil, to_tensor)  # first: sets cache dirs
 
 import matplotlib
 
@@ -25,17 +25,22 @@ def datasets():
 
 
 @torch.no_grad()
-def run(alphas, with_ablation, name, recon_dir):
+def run(alphas, with_ablation, name, recon_dir, image_sets=None, with_blend=False, quality=None):
     torch.set_num_threads(max(1, torch.get_num_threads()))
-    net = load_codec(OUT / "checkpoints" / "baseline_frozen.pth")
+    if quality is None:
+        net = load_baseline()
+    else:
+        net = load_codec(quality=quality)
     ref = load_refiner(name)
     variants = [("refiner", ref, a) for a in alphas]
     if with_ablation:
         ab = load_refiner(name, noknob=True)
         variants += [("noknob", ab, a) for a in alphas if a > 0]
+    if with_blend:
+        variants += [("blend", ref, a) for a in alphas if a > 0]
 
     rows = []
-    for ds, files in datasets().items():
+    for ds, files in (datasets() if image_sets is None else image_sets).items():
         for f in files:
             x = to_tensor(load_rgb(f))
             H, W = x.shape[-2:]
@@ -48,16 +53,24 @@ def run(alphas, with_ablation, name, recon_dir):
             assert torch.equal(decode(net, blob), x0)
             for name, model, a in variants:
                 with Timer() as tr:
-                    y = model(x0, a) if a > 0 else x0
+                    if name == "blend":
+                        y = blend_refinement(x0, model(x0, 1.0), a)
+                    else:
+                        y = model(x0, a) if a > 0 else x0
                 rows.append(dict(
                     dataset=ds, image=f.name, variant=name, alpha=a, H=H, W=W,
                     bytes_payload=payload, bytes_header=hdr, bytes_knob=KNOB_BYTES,
-                    bpp_payload=8 * payload / (H * W), bpp_file=8 * (payload + hdr + KNOB_BYTES) / (H * W),
+                    bpp_payload=8 * payload / (H * W), bpp_file=8 * len(blob) / (H * W),
                     psnr=psnr(y, x), ms_ssim=ms_ssim(y, x), lpips=lpips_fn(y, x).item(),
+                    mean_abs_delta=(y - x0).abs().mean().item(),
                     encode_s=te.dt, decode_s=td.dt, refine_s=tr.dt, total_decode_s=td.dt + tr.dt,
                 ))
                 if name == "refiner":
                     d = recon_dir / ds
+                    d.mkdir(parents=True, exist_ok=True)
+                    to_pil(y).save(d / f"{f.stem}_a{a:.2f}.png")
+                elif name == "blend":
+                    d = recon_dir.with_name(recon_dir.name + "_blend") / ds
                     d.mkdir(parents=True, exist_ok=True)
                     to_pil(y).save(d / f"{f.stem}_a{a:.2f}.png")
             print(ds, f.name, "bpp=%.4f" % rows[-1]["bpp_file"], " ".join(
@@ -73,6 +86,9 @@ def summarize(df):
         "kodak_all24 (secondary, includes pilot-exposed 01)": df[df.dataset == "kodak"],
         "clic8_512crop": df[df.dataset == "clic8_512crop"],
     }
+    for dataset in df.dataset.unique():
+        if dataset not in ("kodak", "clic8_512crop"):
+            groups[dataset] = df[df.dataset == dataset]
     for g, d in groups.items():
         if d.empty:
             continue
@@ -82,6 +98,7 @@ def summarize(df):
             improved = (s.set_index("image").lpips < base.lpips.reindex(s.image)).mean() if a > 0 else float("nan")
             out.append(dict(group=g, variant=v, alpha=a, n=len(s), bpp_file=m.bpp_file, bpp_payload=m.bpp_payload,
                             psnr=m.psnr, ms_ssim=m.ms_ssim, lpips=m.lpips, frac_lpips_improved=improved,
+                            mean_abs_delta=m.mean_abs_delta,
                             decode_s=m.decode_s, refine_s=m.refine_s, total_decode_s=m.total_decode_s))
     return pd.DataFrame(out)
 
@@ -90,11 +107,12 @@ def plot(summary, path):
     groups = [g for g in summary.group.unique() if "all24" not in g and "kodak_01" not in g]
     fig, axes = plt.subplots(1, len(groups), figsize=(5.5 * len(groups), 4.2), squeeze=False)
     for ax, g in zip(axes[0], groups):
-        for v, mk in [("refiner", "o-"), ("noknob", "s--")]:
-            s = summary[(summary.group == g) & ((summary.variant == v) | ((summary.alpha == 0) & (v == "noknob")))].sort_values("alpha")
-            if v == "noknob" and len(s) <= 1:
+        for v, mk in [("refiner", "o-"), ("noknob", "s--"), ("blend", "^-.")]:
+            s = summary[(summary.group == g) & ((summary.variant == v) | ((summary.alpha == 0) & (v != "refiner")))].sort_values("alpha")
+            if v != "refiner" and len(s) <= 1:
                 continue
-            ax.plot(s.psnr, s.lpips, mk, label="Stage A refiner" if v == "refiner" else "no-knob ablation")
+            label = {"refiner": "conditioned refiner", "noknob": "no-knob ablation", "blend": "endpoint blend"}[v]
+            ax.plot(s.psnr, s.lpips, mk, label=label)
             for _, r in s.iterrows():
                 ax.annotate(f"α={r.alpha:g}", (r.psnr, r.lpips), textcoords="offset points", xytext=(5, 4), fontsize=8)
         bpp = summary[summary.group == g].bpp_file.iloc[0]

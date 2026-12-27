@@ -6,8 +6,8 @@ import random
 import torch
 import torch.nn.functional as F
 
-from common import (DATA, OUT, SEED, Refiner, Timer, decode, encode, load_codec, load_json, load_rgb, lpips_fn, lpips_model,
-                    save_json, seed_all, to_tensor)
+from common import (DATA, OUT, SEED, Refiner, Timer, decode, encode, load_baseline, load_json, load_rgb, lpips_fn,
+                    lpips_model, save_json, seed_all, to_tensor)
 
 ALPHAS = [0.25, 0.5, 1.0]
 BETAS = [0.001, 0.01, 0.1]
@@ -20,7 +20,7 @@ def build_cache():
     path = CACHE / "recons.pt"
     if path.exists():
         return torch.load(path)
-    net = load_codec(CKPT / "baseline_frozen.pth")
+    net = load_baseline()
     man = load_json(DATA / "manifest_div2k.json")
     cache = {}
     for split, sub in [("refiner_train", "refiner_train"), ("valid", "valid")]:

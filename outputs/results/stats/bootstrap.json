@@ -1,0 +1,139 @@
+{
+  "method": "paired percentile bootstrap over images",
+  "resamples": 10000,
+  "seed": 0,
+  "rows": [
+    {
+      "comparison": "Kodak 02-24: M2 a=1 vs baseline",
+      "n": 23,
+      "psnr_diff": -0.38109461396906236,
+      "psnr_lo": -0.43912421795847073,
+      "psnr_hi": -0.32363878639998417,
+      "lpips_diff": -0.013648027959077245,
+      "lpips_lo": -0.016725262764679352,
+      "lpips_hi": -0.011236817081985241,
+      "lpips_better": 23
+    },
+    {
+      "comparison": "Kodak 02-24: v2 a=1 vs baseline",
+      "n": 23,
+      "psnr_diff": -0.8879178915122534,
+      "psnr_lo": -0.944292578806929,
+      "psnr_hi": -0.8335413905687267,
+      "lpips_diff": -0.08092223431753076,
+      "lpips_lo": -0.09035399585314419,
+      "lpips_hi": -0.07118346299166264,
+      "lpips_better": 23
+    },
+    {
+      "comparison": "Kodak 02-24: v2 no-knob a=1 vs baseline",
+      "n": 23,
+      "psnr_diff": -0.7043431018984417,
+      "psnr_lo": -0.7558246447100445,
+      "psnr_hi": -0.6536440836106661,
+      "lpips_diff": -0.07548685501451077,
+      "lpips_lo": -0.08474207004613205,
+      "lpips_hi": -0.06603703541762154,
+      "lpips_better": 23
+    },
+    {
+      "comparison": "CLIC 8: v2 a=1 vs baseline",
+      "n": 8,
+      "psnr_diff": -0.9576412333764983,
+      "psnr_lo": -1.1535790771295258,
+      "psnr_hi": -0.781968174158191,
+      "lpips_diff": -0.06282881367951632,
+      "lpips_lo": -0.09473425882169977,
+      "lpips_hi": -0.0349092033458874,
+      "lpips_better": 8
+    },
+    {
+      "comparison": "CLIC holdout 8: v2 a=1 vs baseline",
+      "n": 8,
+      "psnr_diff": -0.9569672457053122,
+      "psnr_lo": -1.2446023985528587,
+      "psnr_hi": -0.7551249395397859,
+      "lpips_diff": -0.06965856603346765,
+      "lpips_lo": -0.0976500783581287,
+      "lpips_hi": -0.03807843021349985,
+      "lpips_better": 7
+    },
+    {
+      "comparison": "CLIC holdout 8: blend 0.5 vs no-knob 0.5",
+      "n": 8,
+      "psnr_diff": -0.03890797467495144,
+      "psnr_lo": -0.06896100379618453,
+      "psnr_hi": -0.007028525878037222,
+      "lpips_diff": -0.005732160527259132,
+      "lpips_lo": -0.013588812202215198,
+      "lpips_hi": 0.000663839699700451,
+      "lpips_better": 5
+    },
+    {
+      "comparison": "Kodak 02-24 q1: v2 a=1 vs baseline",
+      "n": 23,
+      "psnr_diff": -0.33135671948835466,
+      "psnr_lo": -0.36742783264675233,
+      "psnr_hi": -0.296144291732482,
+      "lpips_diff": -0.0871970349031946,
+      "lpips_lo": -0.09856005910298098,
+      "lpips_hi": -0.0756920668579962,
+      "lpips_better": 23
+    },
+    {
+      "comparison": "Kodak 02-24 q1: blend 0.5 vs baseline",
+      "n": 23,
+      "psnr_diff": -0.08189140756465695,
+      "psnr_lo": -0.09548139553316175,
+      "psnr_hi": -0.06868407847748374,
+      "lpips_diff": -0.05787048391673876,
+      "lpips_lo": -0.06316706345457099,
+      "lpips_hi": -0.052398709628892974,
+      "lpips_better": 23
+    },
+    {
+      "comparison": "Kodak 02-24 q3: v2 a=1 vs baseline",
+      "n": 23,
+      "psnr_diff": -0.8879178915122534,
+      "psnr_lo": -0.944292578806929,
+      "psnr_hi": -0.8335413905687267,
+      "lpips_diff": -0.08092223431753076,
+      "lpips_lo": -0.09035399585314419,
+      "lpips_hi": -0.07118346299166264,
+      "lpips_better": 23
+    },
+    {
+      "comparison": "Kodak 02-24 q3: blend 0.5 vs baseline",
+      "n": 23,
+      "psnr_diff": -0.19673727472434924,
+      "psnr_lo": -0.21760151806671257,
+      "psnr_hi": -0.17614307300853754,
+      "lpips_diff": -0.05364620685577393,
+      "lpips_lo": -0.05895801746974822,
+      "lpips_hi": -0.048218766875241126,
+      "lpips_better": 23
+    },
+    {
+      "comparison": "Kodak 02-24 q5: v2 a=1 vs baseline",
+      "n": 23,
+      "psnr_diff": -2.504940821296788,
+      "psnr_lo": -2.600733351393231,
+      "psnr_hi": -2.4081292754087813,
+      "lpips_diff": -0.01221101658175821,
+      "lpips_lo": -0.024942995320357715,
+      "lpips_hi": 0.002971997247684922,
+      "lpips_better": 15
+    },
+    {
+      "comparison": "Kodak 02-24 q5: blend 0.5 vs baseline",
+      "n": 23,
+      "psnr_diff": -0.7235743321214119,
+      "psnr_lo": -0.7676274926508208,
+      "psnr_hi": -0.6803328699895302,
+      "lpips_diff": -0.03572797224573467,
+      "lpips_lo": -0.04273583841631595,
+      "lpips_hi": -0.028187852142297718,
+      "lpips_better": 22
+    }
+  ]
+}

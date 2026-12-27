@@ -12,6 +12,9 @@ outputs/cache/
 outputs/recons/
 outputs/recons_v2/
 outputs/recons_v2u/
+outputs/recons_m3/
+outputs/recons_m3_blend/
+outputs/recons_rates/
 outputs/demo/
 outputs/checkpoints/baseline_*.pth
 
@@ -19,6 +22,7 @@ outputs/checkpoints/baseline_*.pth
 report/archive/
 project-catalog.md
 project-instructions-reduced.md
+Milestone1-*.pdf
 
 # local caches (pretrained weights, pip, matplotlib)
 .cache/

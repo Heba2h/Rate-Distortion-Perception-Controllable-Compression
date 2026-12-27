@@ -1,0 +1,42 @@
+[
+  {
+    "relative_path": "28d24b9c83de066597ff96a68769884f.png",
+    "sha256": "2c3bee67c5454f971564178f15bf81150306bfc6c664c41e94b41702e0cd816e",
+    "crop": "center 512x512"
+  },
+  {
+    "relative_path": "2a2420f929cd47122eae364a2bc27710.png",
+    "sha256": "3a4c7f92332d8e203aa345460e00fcf67bc39b185822a9c5f65d04d7fffb5897",
+    "crop": "center 512x512"
+  },
+  {
+    "relative_path": "2c1f84548ef99faec2b4f9bf12227c83.png",
+    "sha256": "f56acfb691d528bed106fdc62754df4ce4a600bdab80478a7c70d4fc1926c4ac",
+    "crop": "center 512x512"
+  },
+  {
+    "relative_path": "3140d643a1f57e80ff265507984d95a0.png",
+    "sha256": "8d4bd983d04c498782a3d236645e703a44ef0af8d859a0dba9caa9aaa69d374a",
+    "crop": "center 512x512"
+  },
+  {
+    "relative_path": "4a18abf66d65ad1a95ce455c8b6cd8de.png",
+    "sha256": "fc04a8a45908c4a013b3e1a25c08efcb315d79538b8fde913d66d05787de11ae",
+    "crop": "center 512x512"
+  },
+  {
+    "relative_path": "4cd6910a0b7b39365fda5df87618d091.png",
+    "sha256": "10e1108aa84e236c6f0f48a373daf6943652b39c6e6bbfa801549ae177da661d",
+    "crop": "center 512x512"
+  },
+  {
+    "relative_path": "5dbdb989cf026f7ab3dd7167d7fc0fe2.png",
+    "sha256": "6866cd5068686b4f4920de8cc77d9790f87db7894b5727bf015dc10f59265875",
+    "crop": "center 512x512"
+  },
+  {
+    "relative_path": "5e5ce43575fa67fdc0dd37146d7f479e.png",
+    "sha256": "c2c298f4a889ba1026ae0786b2a39c15071eb8a0548c7e444455cf0e0b2a48ea",
+    "crop": "center 512x512"
+  }
+]
